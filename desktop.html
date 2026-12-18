@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Edge Tunnel</title>
+<style>
+:root{color-scheme:dark;--edge:#88c5ff26;--blue:#8edcff;--muted:#99acc5;--green:#63e7bd;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif;color:#eaf4ff;background:#07101f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 77% -22%,#164d76,transparent 57%),radial-gradient(ellipse at 10% 115%,#102c55,transparent 62%),#071221;min-height:100vh}
+aside{width:184px;position:fixed;inset:0 auto 0 0;border-right:1px solid var(--edge);background:#060f1ec9;padding:30px 15px;display:flex;flex-direction:column;gap:7px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:650;font-size:18px;letter-spacing:-.4px;margin:0 6px 32px}
+.logo{width:31px;height:31px;display:grid;place-items:center;border:3px solid #63d7ff;border-bottom-color:transparent;border-radius:50%;transform:rotate(-35deg);box-shadow:0 -4px 14px #33bdff35}
+.logo:after{content:"";width:13px;height:13px;border:3px solid #7aaaff;border-radius:50%;border-right-color:transparent}
+button,input,select{color:inherit;font:inherit;background:#09192c;border:1px solid #375270;border-radius:9px;padding:9px 13px;min-width:0}
+select{color-scheme:dark;cursor:pointer;max-width:100%}option{background:#0c2036}button{cursor:pointer;background:#112945;font-weight:500;white-space:nowrap}
+button:hover:not(:disabled),select:hover{border-color:#67cafa;background-color:#1a4166}
+button:disabled{opacity:.42;cursor:default}button.primary{background:linear-gradient(115deg,#a5e7ff,#63b7ff);color:#062039;border:0;font-weight:650}button.primary:hover:not(:disabled){filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+aside button{text-align:left;padding:13px 15px;display:flex;align-items:center;gap:12px;border-color:transparent;color:#acc0da;background:none}
+aside button.active{background:linear-gradient(110deg,#154571,#0d2644);color:#a7e6ff;border-color:#3681b6}
+svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.foot{margin-top:auto;padding:15px 6px;color:var(--muted);font-size:12px;line-height:2}
+main{margin-left:184px;padding:28px clamp(18px,3vw,46px) 50px;max-width:1500px}
+header,.spread,.row{display:flex;align-items:center;gap:10px}header,.spread{justify-content:space-between}
+small,.sub{color:var(--muted);font-size:12px;line-height:1.7}small{display:block}h1{font-size:27px;line-height:1.25;margin:6px 0 0}h2{font-size:16px;margin:0;letter-spacing:.2px}
+.kicker{color:#98d3fa;font:600 11px "Segoe UI";letter-spacing:2px}
+.cards{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:14px;margin:24px 0}
+.panel,.metric,dialog{background:linear-gradient(120deg,#102844ee,#0a1b31f2);border:1px solid var(--edge);border-radius:17px;box-shadow:0 10px 28px #0002}
+.metric{padding:19px;position:relative;overflow:hidden;min-width:0}
+.metric:first-child{background:linear-gradient(125deg,#134b78,#10294e)}
+.metric:first-child:after{content:"";position:absolute;width:160px;height:160px;top:-50px;right:-82px;border:1px solid #80e2ff4d;border-radius:50%;box-shadow:0 0 0 14px #60bdf70b,0 0 0 32px #8edefb0a,0 0 60px #60c6ff33}
+.metric b{display:block;font-size:clamp(19px,2.2vw,29px);letter-spacing:.3px;margin:9px 0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel{margin-top:18px;overflow:hidden}.bar{padding:19px 21px}.line{border-top:1px solid var(--edge);padding:14px 21px;flex-wrap:wrap}
+.line:hover{background:#5daff609}.who{flex:1;min-width:135px;overflow-wrap:anywhere}.who strong{font-weight:550}
+.pill{border-radius:8px;background:#71aaff15;color:#a9cbf2;font-size:12px;padding:6px 10px;white-space:nowrap}
+.good{color:var(--green);background:#22d8a517}.dot{display:inline-block;width:7px;height:7px;border-radius:100%;background:currentColor;margin-right:7px;box-shadow:0 0 12px currentColor}
+.row select{width:155px}.row button{font-size:13px;padding:8px 13px}.avatar{width:34px;height:34px;border-radius:11px;background:#195076;color:#b0eaff;display:grid;place-items:center;font-weight:600}
+.tip{padding:16px 3px;font-size:13px;color:#a5bed5;line-height:1.9}
+dialog{width:min(510px,90%);padding:25px;color:inherit;background:#0d213a}
+dialog::backdrop{background:#010919b5;backdrop-filter:blur(7px)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{font-size:13px;color:#b8cee8}label input,label select{display:block;width:100%;margin-top:6px;color:white}
+.wide{grid-column:1/-1}#toast{position:fixed;right:24px;bottom:22px;max-width:70%;padding:14px 20px;background:#164260;border:1px solid #71cffd77;border-radius:12px;box-shadow:0 12px 36px #0109139c}
+#toast:empty{display:none}.err{color:#ffbf9a;overflow-wrap:anywhere}.logs{white-space:pre-wrap;word-break:break-word;font:13px/2 Consolas,monospace}
+@media(max-width:960px){aside{width:152px;padding:25px 9px}.brand{font-size:15px}main{margin-left:152px;padding:22px 16px}.metric{padding:14px}.line{padding:12px;gap:7px}.avatar{display:none}.row select{width:115px}.row button{padding:8px}.cards{gap:8px}}
+:root{font-size:15px;--muted:#adc1da}
+small,.sub{font-size:13px}dialog{width:min(550px,94%);max-height:94vh;overflow:auto}
+form{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{font-size:14px}
+dialog[open] button{font-size:14px}body:has(dialog[open]) #toast{display:none}
+.warning{color:#ffc798;background:#d5793526}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0;padding:14px;background:#05132580;border-radius:12px;color:var(--muted);font-size:13px}
+.facts strong{display:block;color:#e5f3ff;margin-top:6px;font-weight:500;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.node .row{flex-wrap:wrap}.node small{overflow-wrap:anywhere}
+@media(max-width:960px){.facts{grid-template-columns:1fr 1fr}}
+[hidden]{display:none!important}
+.picker{display:flex;align-items:center;gap:12px;justify-content:space-between;text-align:left;background:#091c30;border-color:#31516b;transition:border-color .12s,background .12s}
+.picker span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.picker:after{content:'';flex:none;width:7px;height:7px;border:solid #a8c8e3;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);transition:transform .12s}
+.picker[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+.picker[aria-expanded=true],.picker:focus-visible{background:#102e49;border-color:#70d4ff;outline:none;box-shadow:0 0 0 2px #60ceff25}
+.row .picker{width:160px}label .picker{margin-top:6px;width:100%;color:#ecf6ff}
+.row .picker,label .picker{font-size:14px;font-weight:500;line-height:20px;padding:8px 12px}
+.choices{position:fixed;inset:auto;margin:0;padding:4px;border-radius:10px;background:linear-gradient(125deg,#112e49,#091b30 75%);border:1px solid #43708b;color:#e6f3ff;box-shadow:0 16px 38px #0007;overflow:hidden;animation:reveal .12s ease-out;z-index:50}
+@keyframes reveal{from{opacity:0;transform:translateY(3px)}}
+.choices input{width:100%;margin:0 0 5px;background:#06182b}
+.items{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3c6482 transparent}
+.item{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 7px;border:1px solid transparent;border-radius:6px;cursor:pointer;overflow-wrap:anywhere;font:500 14px/20px "Segoe UI","Microsoft YaHei UI",sans-serif}
+.item span{min-width:0}
+.choices input{font-size:14px;padding:7px}
+input[name=identity]::placeholder{color:#b7d4e9;opacity:1}
+.item[aria-selected=true]{background:linear-gradient(105deg,#195484,#103253);color:#dcf5ff}
+.item[aria-selected=true]:after{content:'✓';padding-left:10px;color:#8be3ff}
+.item.active{border-color:#60c9ff94;background-color:#1d4360}
+.item small{color:#a6c3da}
+.items:empty:before{content:'没有匹配的配置';display:block;padding:15px;color:#a6c3da}
+.check input{display:inline;width:auto;accent-color:#7ad6ff;margin-right:6px}
+input[readonly]{color:#afd8ef;background:#0c2034}
+dialog{width:min(590px,94%)}
+@media(prefers-reduced-motion:reduce){.choices{animation:none}}
+</style>
+<aside><div class="brand"><i class="logo"></i>Edge Tunnel</div><div id="nav"></div><div class="foot">WINDOWS · LOCAL<br>关闭窗口后保留在托盘</div></aside>
+<main><header><div><div class="kicker">EDGE TUNNEL　 /　 LOCAL</div><h1 id="heading">正在读取配置</h1></div><div class="row"><button id="refresh">刷新</button><button class="primary" id="add">＋ 添加节点</button></div></header>
+<section id="metrics" class="cards"></section><section id="body"></section></main>
+<div id="toast" role="status"></div><dialog id="dialog"></dialog>
+<script>
+/*CHECK*/
+const $=id=>document.getElementById(id),bridge=window.chrome.webview;
+const pages=['浏览器配置','节点管理','前置线路','运行日志','使用说明'];
+const icons=['M3 4h18v16H3zM3 9h18M7 6.5h.5','M4 4h16v6H4zM4 14h16v6H4zM7 7h1M7 17h1','M3 7h17l-4-4M21 17H4l4 4','M3 12h5l3-8 4 16 3-8h3','M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18M12 11v5M12 7v.5'];
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state,page=0,busy=false,notice,pending={},frontChoice;
+function toast(s){clearTimeout(notice);$('toast').textContent=s;notice=setTimeout(()=>$('toast').textContent='',5500)}
+function send(op,data={}){
+ if(busy)return;
+ busy=true;$('refresh').textContent='处理中…';bridge.postMessage({op,...data})
+}
+function options(dict,value){return Object.entries(dict).map(([id,label])=>'<option value="'+esc(id)+'" '+(value===id?'selected':'')+'>'+esc(label)+'</option>').join('')}
+let closeMenu=null;
+function enhance(root){
+ for(const select of root.querySelectorAll('select')){
+  select.hidden=true;
+  const trigger=document.createElement('button');
+  trigger.type='button';trigger.className='picker';
+  trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+  const sync=()=>{
+   const label=select.selectedOptions[0]?.textContent||'请选择';
+   trigger.innerHTML='<span>'+esc(label)+'</span>';
+   trigger.setAttribute('aria-label',(select.getAttribute('aria-label')||select.closest('label')?.firstChild.textContent||'选择')+' '+label)
+  };
+  select.after(trigger);sync();select.addEventListener('change',sync);
+  trigger.onclick=()=>{if(!busy)openMenu(select,trigger)};
+  trigger.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();trigger.click()}}
+ }
+}
+function openMenu(select,trigger){
+ if(closeMenu){const wasOpen=trigger.getAttribute('aria-expanded')==='true';closeMenu();if(wasOpen)return}
+ const box=document.createElement('div'),searchable=select.name==='alias'||select.length>7;
+ box.className='choices';box.popover='manual';box.tabIndex=-1;
+ box.innerHTML=(searchable?'<input aria-label="搜索选项" placeholder="搜索名称或 IP" autocomplete="off">':'')+'<div class="items" role="listbox" id="choices"></div>';
+ (select.closest('dialog')||document.body).append(box);box.showPopover();
+ const list=box.lastElementChild,input=box.querySelector('input'),focus=input||box;
+ const r=trigger.getBoundingClientRect(),width=Math.min(innerWidth-20,r.width);
+ const up=innerHeight-r.bottom<250&&r.top>innerHeight-r.bottom;
+ box.style.width=width+'px';box.style.left=Math.max(10,Math.min(r.left,innerWidth-width-10))+'px';
+ box.style[up?'bottom':'top']=((up?innerHeight-r.top:r.bottom)+4)+'px';
+ list.style.maxHeight=Math.min(270,(up?r.top:innerHeight-r.bottom)-(input?85:35))+'px';
+ trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls','choices');
+ const controller=new AbortController(),opts={capture:true,signal:controller.signal};
+ closeMenu=(restore=false)=>{
+  controller.abort();box.remove();closeMenu=null;
+  trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-controls');
+  if(restore)trigger.focus({preventScroll:true})
+ };
+ document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&!trigger.contains(e.target))closeMenu()},opts);
+ document.addEventListener('scroll',e=>{if(!box.contains(e.target))closeMenu()},opts);
+ window.addEventListener('resize',()=>closeMenu(),opts);
+ let index;
+ function mark(i,scroll){
+  if(!list.children.length)return;
+  index=(i+list.children.length)%list.children.length;
+  list.querySelector('.active')?.classList.remove('active');
+  const el=list.children[index];el.classList.add('active');focus.setAttribute('aria-activedescendant',el.id);
+  if(scroll)el.scrollIntoView({block:'nearest'})
+ }
+ function fill(){
+  list.replaceChildren();let current=0;
+  for(const opt of select.options){
+   const hint=opt.dataset.hint||'';
+   if(opt.disabled||!(opt.text+' '+hint).toLowerCase().includes(input?.value.trim().toLowerCase()||''))continue;
+   const el=document.createElement('div'),i=list.children.length;
+   el.className='item';el.id='choice-'+i;el.setAttribute('role','option');el.setAttribute('aria-selected',opt.selected);
+   el.innerHTML='<span>'+esc(opt.text)+(hint?'<small>'+esc(hint)+'</small>':'')+'</span>';
+   if(opt.selected)current=i;
+   el.onpointermove=()=>mark(i,false);
+   el.onclick=()=>{closeMenu(true);select.value=opt.value;select.dispatchEvent(new Event('change',{bubbles:true}))};
+   list.append(el)
+  }
+  mark(current,true)
+ }
+ box.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Tab'){closeMenu(true);return}
+  if(!['Escape','Enter','ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.key==='Escape')closeMenu(true);
+  else if(e.key==='Enter')list.children[index]?.click();
+  else mark(index+(e.key==='ArrowDown'?1:-1),true)
+ };
+ if(input)input.oninput=fill;
+ fill();focus.focus({preventScroll:true})
+}
+function card(title,value,sub){return '<div class="metric"><small>'+title+'</small><b>'+esc(value)+'</b><small>'+esc(sub)+'</small></div>'}
+function button(op,key,text,disabled=false){return '<button data-op="'+op+'" data-key="'+esc(key)+'" '+(disabled?'disabled':'')+'>'+text+'</button>'}
+function panel(title,rows,note=''){return '<div class="panel"><div class="bar spread"><h2>'+esc(title)+'</h2><small>'+esc(note)+'</small></div>'+rows+'</div>'}
+function healthLabel(n){
+ const h=n?.health||{};
+ if(n?.pending)return '待重新登录';
+ if(!n?.live)return n?.owned?'连接中':h.phase==='down'?'监听中断':h.phase==='startFailed'?'连接失败':'未连接';
+ if(h.at&&Date.now()/1000-h.at>120)return '等待更新';
+ return ({ok:'出口正常',mismatch:'出口异常',failed:'验证失败',retry:'等待复查'})[h.phase]||(h.checking?'检测中':'监听中');
+}
+function render(){
+ $('nav').innerHTML=pages.map((p,i)=>'<button style="width:100%;margin-bottom:6px" data-page="'+i+'" class="'+(i===page?'active':'')+'"><svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+p+'</button>').join('');
+ $('heading').textContent=pages[page];
+ const {profiles,nodes,front,choices,logs}=state;
+ const entries=Object.entries(nodes),sg=nodes.singapore,metrics=front.measurements||{},ms=metrics[front.active]?.latency_ms;
+ const bound=profiles.filter(p=>Object.hasOwn(nodes,p.key)).length;
+ $('metrics').innerHTML=card('主节点 · 实测出口',sg?.live&&sg.health?.phase!=='waiting'?sg.health?.actual||'—':'—',healthLabel(sg))+
+ card('已绑定配置',bound+' / '+profiles.length,entries.filter(([,n])=>n.live).length+' 个节点正在监听')+
+ card('ChatGPT 首字节',ms==null?'—':ms+' ms',front.label||'暂无最新采样');
+ let s='';
+ if(page===0){
+ const opts={system:'跟随系统',...Object.fromEntries(entries.map(([k,n])=>[k,n.location]))};
+ s=panel('Edge 配置文件',profiles.map((p,i)=>{
+ let k=pending[p.folder]??p.key;
+ return '<div class="row line"><div class="avatar">'+esc(p.name.slice(0,1).toUpperCase())+'</div><div class="who"><strong>'+esc(p.name)+'</strong><small>'+esc(p.folder)+'　·　'+(p.busy?'使用中':'可配置')+'</small></div><select aria-label="出口 '+esc(p.folder)+'" data-folder="'+esc(p.folder)+'">'+(p.key==='other'?'<option disabled '+(k==='other'?'selected':'')+'>其他代理</option>':'')+options(opts,k)+'</select>'+button('apply',i,'应用',p.busy||k===p.key)+button('browser',i,'检测出口')+'</div>'
+ }).join(''),'仅修改选中的配置')+'<div class="tip">关闭目标配置的 Edge 窗口后再应用。检测出口会在对应浏览器中打开检查页。<br>这里显示配置文件中的代理设置，扩展或组织策略可能覆盖它。</div>';
+ }else if(page===1){
+ s=panel('我的节点',entries.map(([k,n])=>{
+ const h=n.health||{};
+ const duration=age=>Math.floor(age/3600)+' 时 '+Math.floor(age/60)%60+' 分 '+age%60+' 秒';
+ const label=healthLabel(n);
+ const style=label==='出口正常'?'good':['连接失败','监听中断','出口异常','验证失败','等待复查'].includes(label)?'warning':'';
+ const stamp=h.at?new Date(h.at*1000).toLocaleString('zh-CN',{hour12:false}):'尚未检测';
+ return '<div class="node line"><div class="row spread"><div class="who"><strong>'+esc(n.location)+'</strong><small>'+esc(n.protocol.toUpperCase())+' · 127.0.0.1:'+n.port+'</small></div>'+
+ '<span class="pill '+style+'"><i class="dot"></i>'+label+'</span></div>'+
+ '<div class="facts"><div>出口 IP<strong>'+esc(n.expected_ip)+'</strong></div><div>实测出口<strong>'+esc(n.live&&!n.pending&&h.phase!=='waiting'?h.actual||'—':'—')+'</strong></div>'+
+ '<div>验证耗时<strong>'+(h.ms!=null&&n.live&&h.phase!=='waiting'?h.ms+' ms':'—')+'</strong></div><div>连续验证正常<strong>'+(label==='出口正常'&&h.healthySeconds!=null?duration(h.healthySeconds):'—')+'</strong></div></div>'+
+ (n.live&&h.seconds!=null?'<small>连续监听　'+duration(h.seconds)+'</small>':'')+
+ '<div class="row spread"><small>最近检测　'+esc(stamp)+(h.checking?' · 检测中':'')+'<br>'+esc(n.host||'本地代理')+'</small><div class="row">'+button('check',k,'验证',!n.live||h.checking)+(n.owned?button('stop',k,'停止'):!n.pending&&!n.live&&n.protocol==='ssh'?button('start',k,'连接'):'')+button('edit',k,'编辑',n.owned)+(k!=='singapore'?button('remove',k,'删除',n.owned):'')+'</div></div></div>'
+ }).join(''),'自动验证 · 约每分钟一次')+'<div class="tip">连续监听从管理器发现端口开始计时。验证耗时包含网络请求，单次失败会复查。<br>主节点修改后需重新登录 Windows。附加 SSH 节点随管理器退出而停止。</div>';
+ }else if(page===2){
+ let opts={auto:'自动选择',direct:'主节点直连'};for(let id of choices)opts[id]='前置节点 '+id;
+ s=panel('主节点前置线路','<div class="row line"><div class="who">首选线路<small>当前使用 '+esc(front.label||'未知')+'</small></div><select id="front">'+options(opts,state.preferred)+'</select>'+button('front','','应用')+'</div>'+Object.entries(metrics).map(([id,m])=>'<div class="row line"><div class="who">'+esc(opts[id]||id)+'</div>'+(front.active===id?'<span class="pill good">使用中</span>':'')+esc(m.latency_ms==null?'不可用':m.latency_ms+' ms')+'</div>').join(''))+'<div class="tip">改变前置线路会影响所有共享主节点隧道的新连接，最终出口仍为主节点。首选线路不可用时允许切换。</div>';
+ }else if(page===3)s=panel('本次运行','<div class="line logs">'+esc(logs.join('\n')||'暂时没有操作记录')+'</div>','最多 60 条');
+ else s=panel('连接与恢复','<div class="line tip">1　先在 Windows OpenSSH 中配置 SSH 密钥，并核对服务器指纹。<br>2　添加节点，选择独占本地端口，再点击连接和验证。<br>3　关闭目标 Edge 配置窗口，切换出口并应用。可随时选回「跟随系统」。<br>4　主节点由原有登录启动项维护。关闭管理器窗口会最小化到托盘，双击托盘图标恢复。<br>5　隧道停止时绑定的配置可能无法上网，请先恢复连接或切换出口。<br>6　已安装 Edge VPS 出口扩展时，请使用扩展切换，或先停用扩展让本地偏好生效。</div>');
+ $('body').innerHTML=s;
+ if(page===2 && frontChoice)$('front').value=frontChoice;
+ enhance($('body'));
+}
+function modal(title,html,go,ok){
+ const d=$('dialog');d.innerHTML='<form><h2 class="wide">'+esc(title)+'</h2>'+html+'<div id="err" class="wide err"></div><div class="wide row" style="justify-content:flex-end"><button type="button" id="cancel">取消</button><button class="primary">'+ok+'</button></div></form>';
+ d.oncancel=e=>{if(busy)e.preventDefault()};
+ $('cancel').onclick=()=>{if(!busy)d.close()};d.querySelector('form').onsubmit=e=>{e.preventDefault();if(!busy){go(new FormData(e.target));if(busy)$('err').textContent='正在处理，请稍候…'}};d.showModal()
+}
+let fillSSH;
+function edit(k,aliases={},port=17897){
+ const n=k?state.nodes[k]:{protocol:'ssh',username:'root',port};
+ const bound=k?state.profiles.filter(p=>p.key===k):[];
+ const field=(id,title,val,other='')=>'<label>'+title+'<input name="'+id+'" value="'+esc(val)+'" '+other+'></label>';
+ const main=k==='singapore',selected=Object.hasOwn(aliases,n.host)?n.host:'';
+ const choices=Object.entries(aliases).map(([a,ip])=>'<option value="'+esc(a)+'" data-hint="'+esc(ip)+'" '+(a===selected?'selected':'')+'>'+esc(a)+'</option>').join('');
+ const number='type="number" min="1" max="65535"';
+ modal(k?'编辑节点':'添加节点',
+ '<label class="wide" id="source">SSH 配置<select name="alias"><option value="">手动填写服务器</option>'+choices+'</select></label>'+
+ '<small class="wide" id="info"></small>'+
+ field('location','节点别名',n.location,'required')+field('server','服务器 IP',selected?aliases[selected]:n.host,'required placeholder="IPv4 或主机名"')+
+ '<label>连接方式<select name="protocol">'+options(main?{ssh:'SSH 隧道'}:{ssh:'SSH 隧道',socks5:'本地 SOCKS5',http:'本地 HTTP'},n.protocol)+'</select></label>'+
+ field('port','本地隧道端口',n.port,'required '+number)+
+ field('username','SSH 用户名',n.username,'required')+field('ssh_port','SSH 端口',n.ssh_port,number+' placeholder="默认 22"')+
+ '<label class="wide">SSH 私钥<input name="identity" value="'+esc(n.identity)+'" placeholder="自动使用 OpenSSH 配置" autocomplete="off"></label>'+
+ '<label class="check"><input type="checkbox" name="same" checked>出口 IP 与服务器 IP 一致</label>'+
+ field('expected_ip','出口 IP',n.expected_ip,'required')+
+ '<div class="row wide" style="flex-wrap:wrap"><button type="button" id="pick">选择私钥</button><button type="button" id="inherit" hidden>恢复自动</button><button type="button" id="free">找空闲端口</button><button type="button" id="probe">测试连接</button></div>'+
+ '<small class="wide" id="note"></small>'+
+ (bound.length?'<label class="wide check"><input type="checkbox" name="migrate" required>同步 '+bound.length+' 个关联配置（请先关闭） · '+esc(bound.map(p=>p.name).join('、'))+'</label>':''),
+ form=>submit('save',form),'验证并保存');
+ const f=$('dialog').querySelector('form');
+ let original=!!selected,loaded=!selected;
+ function submit(op,form){
+  const data=Object.fromEntries(form);
+  if(data.protocol==='ssh'){
+   if(!loaded){$('err').textContent='请重新选择 SSH 配置或手动填写';return}
+   data.host=data.alias||data.server;
+   if(data.same)data.expected_ip=data.server.trim()
+  }
+  send(op,{key:k,data,editing:!!k,migrate:form.has('migrate')})
+ }
+ function update(){
+  const ssh=f.protocol.value==='ssh';
+  for(let el of [f.alias,f.server,f.username,f.ssh_port,f.identity,f.same]){
+   el.disabled=!ssh;el.closest('label').hidden=!ssh
+  }
+  $('info').hidden=$('pick').hidden=$('free').hidden=!ssh;
+  $('inherit').hidden=!ssh||!f.identity.value.trim();
+  f.server.readOnly=!!f.alias.value;
+  f.expected_ip.disabled=ssh&&f.same.checked;
+  f.expected_ip.closest('label').hidden=f.expected_ip.disabled;
+  $('note').textContent=!ssh?'请先启动本地代理。':main?'主节点仅支持 IPv4。保存后需注销并重新登录 Windows。':'使用临时隧道验证。保存后请点击连接。'
+ }
+ function load(){
+  f.identity.placeholder='自动使用 OpenSSH 配置';
+  loaded=!f.alias.value;
+  $('info').textContent=loaded?'可选择本机 SSH 配置自动填写，或直接输入服务器 IP。':'正在读取 SSH 配置…';
+  update();
+  if(!loaded&&!window.checkMode){f.inert=true;send('resolve',{alias:f.alias.value})}
+ }
+ fillSSH=info=>{
+  f.inert=false;
+  if(!info||info.host!==f.alias.value){$('info').textContent='未读取到配置，请重新选择或手动填写。';return}
+  loaded=true;
+  f.server.value=info.server;
+  f.username.value=original?n.username:info.username;
+  f.ssh_port.value=original?n.ssh_port||info.port:info.port;
+  if(!original){f.location.value=info.host;f.identity.value='';f.expected_ip.value=''}
+  f.same.checked=original?n.expected_ip===info.server:/^[\d.]+$/.test(info.server)||info.server.includes(':');
+  const keys=info.identities||[];
+  f.identity.placeholder=keys.length===1?'沿用 SSH 配置 · '+keys[0]:keys.length?'由 OpenSSH 自动选择 · '+keys.length+' 个候选文件':'自动使用 OpenSSH 配置';
+  $('info').textContent='已读取本机 SSH 配置 · 留空沿用配置中的密钥';
+  update()
+ };
+ f.alias.onchange=()=>{
+  original=false;
+  f.identity.value='';f.ssh_port.value='';f.username.value='root';f.expected_ip.value='';f.same.checked=true;
+  if(!f.alias.value){f.server.value='';f.location.value=''}
+  load()
+ };
+ f.protocol.onchange=f.same.onchange=update;
+ f.same.checked=!k||selected||n.host===n.expected_ip;
+ $('pick').onclick=()=>{if(!busy)bridge.postMessage('pickKey')};
+ f.identity.oninput=()=>$('inherit').hidden=!f.identity.value.trim();
+ $('inherit').onclick=()=>{f.identity.value='';f.identity.dispatchEvent(new Event('input',{bubbles:true}))};
+ $('free').onclick=()=>send('free');
+ $('probe').onclick=()=>{if(!busy){$('err').textContent='正在验证…';submit('probe',new FormData(f))}};
+ f.oninput=f.onchange=()=>{$('err').textContent='';$('err').style.color=''};
+ enhance(f);load()
+}
+$('add').onclick=()=>{if(state&&!busy)send('editor',{key:''})};
+$('refresh').onclick=()=>send('state');
+$('nav').onclick=e=>{let b=e.target.closest('button');if(b){page=+b.dataset.page;render()}};
+$('body').onchange=e=>{if(e.target.id==='front')frontChoice=e.target.value;if(e.target.dataset.folder){pending[e.target.dataset.folder]=e.target.value;render()}};
+$('body').onclick=e=>{
+ let {op,key}=e.target.dataset;if(!op||busy)return;
+ if(op==='edit')return send('editor',{key});
+ if(op==='remove')return modal('删除节点？','<p class="wide">'+esc(state.nodes[key].location)+' · 仅删除本地配置，保留私钥。</p>',()=>send(op,{key}),'确认删除');
+ if(op==='browser'||op==='apply'){
+  const p=state.profiles[Number(key)],dest=pending[p.folder];
+  if(op==='browser')return send(op,{key:p.key,folder:p.folder});
+  return modal('确认切换出口','<p class="wide">'+esc(p.name)+' → '+esc(state.nodes[dest]?.location||'跟随系统')+'</p>',()=>send(op,{key:dest,name:p.name,previous:p.key,folder:p.folder}),'确认应用')
+ }
+ if(op==='front'||op==='stop')return modal(op==='stop'?'停止该隧道？':'更改前置线路？','<p class="wide">这项操作影响共用该隧道的浏览器。</p>',()=>send(op,{key:op==='front'?$('front').value:key}),'确认');
+ send(op,{key})
+};
+bridge.addEventListener('message',e=>{
+ if(typeof e.data==='string'&&e.data.startsWith('key:')){const el=document.querySelector('[name=identity]');el.value=e.data.slice(4);el.dispatchEvent(new Event('input',{bubbles:true}));return}
+ if(e.data==='check')return send('check',{key:'singapore'});
+ busy=false;$('refresh').textContent='刷新';
+ if(e.data.editor){const {key,aliases,port}=e.data.editor;edit(key,aliases,port);return}
+ if(e.data.resolved){fillSSH(e.data.resolved);return}
+ if($('dialog').open){
+  const form=$('dialog').querySelector('form');
+  if(form.inert)fillSSH(null);
+  $('err').style.color=e.data.probe?'var(--green)':''
+ }
+ if(e.data.free||e.data.probe){
+  if($('dialog').open){if(e.data.free)document.querySelector('[name=port]').value=e.data.free;$('err').textContent=e.data.probe||''}
+  return
+ }
+ if(e.data.error){if($('dialog').open)$('err').textContent=e.data.error;else toast(e.data.error);return}
+ state=e.data.state;
+ if(e.data.note){$('dialog').close();pending={};frontChoice=undefined;toast(e.data.note)}
+ render();
+ if(window.checkMode){
+   for(page=0;page<5;page++)render();
+   edit('');$('dialog').close();if(state.nodes.singapore){edit('singapore');$('dialog').close()}bridge.postMessage('ready')
+ }
+});
+send('state');
+setInterval(()=>{if(!busy&&!closeMenu&&!$('dialog').open&&!document.activeElement.matches('.picker,input'))send('state')},10000)
+</script></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Edge 配置出口检查</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 48px auto; padding: 0 20px; }
+  h1 { font-size: 26px; }
+  dl { margin: 24px 0; }
+  dt { font-weight: 600; }
+  dd { margin: 0 0 14px; overflow-wrap: anywhere; }
+  a { margin-right: 16px; }
+</style>
+<h1>Edge 配置出口检查</h1>
+<p id="profile"></p>
+<dl aria-live="polite">
+  <dt>预期 VPS 出口</dt><dd id="expected"></dd>
+  <dt>当前浏览器出口（ipify）</dt><dd id="observed">正在检查…</dd>
+  <dt>Ping0 查询接口</dt><dd id="ping0">正在检查…</dd>
+</dl>
+<p>
+  <a href="https://ping0.cc/" target="_blank" rel="noopener noreferrer">打开 Ping0 首页</a>
+  <a href="https://ippure.com/" target="_blank" rel="noopener noreferrer">打开 IPPure</a>
+  <a href="https://chatgpt.com/cdn-cgi/trace" target="_blank" rel="noopener noreferrer">打开 ChatGPT 出口页</a>
+</p>
+<p>这些检查由当前 Edge 窗口发起。查询接口正常但 Ping0 首页打不开时，可以先对照页面错误，再查网页资源或浏览器拦截。</p>
+<script src="edge-check.js"></script>
+</html>

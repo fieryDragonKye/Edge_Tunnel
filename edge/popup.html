@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Edge VPS 出口</title>
+<style>
+  body { color-scheme:dark; font: 14px system-ui, sans-serif; width: 288px; margin:0; padding:18px; background:linear-gradient(145deg,#10395b,#081629 75%);color:#e9f4ff; }
+  select,button {background:#0b2038;color:inherit;border:1px solid #385a78;border-radius:9px;cursor:pointer}
+  button:hover {border-color:#86d6ff}
+  #apply {background:#8ddafe;color:#062039;font-weight:bold}
+  #status {color:#a7c5df;line-height:1.6}
+  h1 { font-size: 17px; margin-top: 0; }
+  select, button { font: inherit; margin: 6px 0; }
+  select { width: 100%; }
+  #status { overflow-wrap: anywhere; min-height: 2.5em; }
+</style>
+<h1>Edge Tunnel</h1>
+<label for="route">当前配置文件的出口</label>
+<select id="route" disabled></select>
+<button id="apply" disabled>应用</button>
+<button id="verify">打开出口检查页</button>
+<p id="status" role="status"></p>
+<script src="popup.js"></script>
+</html>
