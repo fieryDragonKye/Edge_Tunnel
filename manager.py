@@ -14,6 +14,7 @@ import shlex
 from pathlib import Path
 
 import fronts
+import guardian
 import vps
 
 EDGE = Path(os.environ["LOCALAPPDATA"]) / "Microsoft/Edge/User Data"
@@ -146,6 +147,8 @@ def observe(k,n,live,now):
 
 def record(k,s,result):
     phase,actual,ms=result
+    if k==PRIMARY and phase=="ok" and s.get("phase")!="ok":
+        log("主隧道出口验证成功 · "+str(ms)+" ms")
     if phase!="ok":
         s["healthy"]=None
     elif s.get("healthy") is None or time.time()-s.get("at",0)>120:
@@ -202,6 +205,9 @@ def scan():
         del tests[k]
     now=time.monotonic()
     for k,n in nodes.items():
+        if k==PRIMARY and guardian.PAUSE.exists():
+            tests.pop(k,None)
+            continue
         if k==PRIMARY and fronts.read("settings.json",{}).get("revision")!=fronts.read("front-status.json",{}).get("revision"):
             tests.pop(k,None)
             continue
@@ -450,6 +456,18 @@ def launch(n):
 
 guard = threading.RLock()
 ending = threading.Event()
+next_guardian = 0
+
+
+def ensure_guardian():
+    global next_guardian
+    if time.monotonic()<next_guardian or guardian.PAUSE.exists() or guardian.active():
+        return
+    if PRIMARY not in catalog() or not (fronts.ROOT/"fronts.json").exists():
+        return
+    next_guardian=time.monotonic()+15
+    guardian.spawn(Path(guardian.__file__))
+    log("正在启动主隧道守护")
 
 
 def maintain():
@@ -472,6 +490,7 @@ def maintain():
                 except (OSError,ValueError) as exc:
                     log(str(exc))
             try:
+                ensure_guardian()
                 scan()
             except (OSError,ValueError,KeyError) as exc:
                 log("检测状态读取失败："+str(exc))
@@ -499,15 +518,18 @@ def status():
         n["live"] = listening(n["port"])
         n["owned"] = k in running
     front = fronts.read("front-status.json",{})
+    if PRIMARY in nodes:
+        nodes[PRIMARY].update(paused=guardian.PAUSE.exists(),guarded=guardian.active())
     if PRIMARY in nodes and fronts.read("settings.json",{}).get("revision")!=front.get("revision"):
         nodes[PRIMARY].update(pending=True,live=False)
         front={}
     fresh = time.time()-front.get("at",0)<100 and nodes.get(PRIMARY,{}).get("live")
-    return dict(nodes=nodes,profiles=rows,logs=logs,front=front if fresh else {},
+    return dict(nodes=nodes,profiles=rows,logs=logs,history=guardian.recent() if PRIMARY in nodes else [],front=front if fresh else {},
                 preferred=fronts.selection()[0],choices=fronts.read("fronts.json",{}).get("fronts",[]))
 
 
 def action(req):
+    global next_guardian
     op = req["op"]
     k = req.get("key","")
     nodes = catalog()
@@ -531,6 +553,16 @@ def action(req):
         if op!="remove" and not req.get("editing",True):
             k="node-"+uuid.uuid4().hex
         return save(k,req.get("data",{}),req.get("editing",True),op=="probe",req.get("migrate",False),op=="remove")
+    if k==PRIMARY and PRIMARY in nodes and op in ("stop","start"):
+        tests.pop(k,None)
+        if op=="stop":
+            guardian.PAUSE.touch()
+            return "正在停止主隧道，自动恢复已暂停。点击连接可恢复。"
+        fronts.settings()
+        guardian.PAUSE.unlink(missing_ok=True)
+        next_guardian=0
+        ensure_guardian()
+        return "已启用主隧道自动恢复"
     if (k==PRIMARY or op=="front") and fronts.read("settings.json",{}).get("revision")!=fronts.read("front-status.json",{}).get("revision") and op!="start":
         raise ValueError("主节点正在等待新配置启动")
     if op=="front":
@@ -550,11 +582,7 @@ def action(req):
         return check(k,n)
     if op=="start" and not listening(n["port"]) and k not in running:
         tests.pop(k,None)
-        if k==PRIMARY:
-            fronts.settings()
-            subprocess.Popen([str(Path(sys.executable).with_name("pythonw.exe")),"-B",str(Path(fronts.__file__))],
-                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=HIDDEN)
-        elif n["protocol"]=="ssh":
+        if n["protocol"]=="ssh":
             running[k]=launch(n),time.monotonic(),0,n
         else:
             raise ValueError("请在对应代理客户端启动端口")

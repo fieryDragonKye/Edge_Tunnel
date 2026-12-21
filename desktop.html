@@ -170,6 +170,8 @@ function card(title,value,sub){return '<div class="metric"><small>'+title+'</sma
 function button(op,key,text,disabled=false){return '<button data-op="'+op+'" data-key="'+esc(key)+'" '+(disabled?'disabled':'')+'>'+text+'</button>'}
 function panel(title,rows,note=''){return '<div class="panel"><div class="bar spread"><h2>'+esc(title)+'</h2><small>'+esc(note)+'</small></div>'+rows+'</div>'}
 function healthLabel(n){
+ if(n?.paused)return n.live?'正在停止':'已暂停';
+ if(n?.guarded&&!n.live&&!n.pending)return '自动恢复中';
  const h=n?.health||{};
  if(n?.pending)return '待重新登录';
  if(!n?.live)return n?.owned?'连接中':h.phase==='down'?'监听中断':h.phase==='startFailed'?'连接失败':'未连接';
@@ -204,12 +206,12 @@ function render(){
  '<div class="facts"><div>出口 IP<strong>'+esc(n.expected_ip)+'</strong></div><div>实测出口<strong>'+esc(n.live&&!n.pending&&h.phase!=='waiting'?h.actual||'—':'—')+'</strong></div>'+
  '<div>验证耗时<strong>'+(h.ms!=null&&n.live&&h.phase!=='waiting'?h.ms+' ms':'—')+'</strong></div><div>连续验证正常<strong>'+(label==='出口正常'&&h.healthySeconds!=null?duration(h.healthySeconds):'—')+'</strong></div></div>'+
  (n.live&&h.seconds!=null?'<small>连续监听　'+duration(h.seconds)+'</small>':'')+
- '<div class="row spread"><small>最近检测　'+esc(stamp)+(h.checking?' · 检测中':'')+'<br>'+esc(n.host||'本地代理')+'</small><div class="row">'+button('check',k,'验证',!n.live||h.checking)+(n.owned?button('stop',k,'停止'):!n.pending&&!n.live&&n.protocol==='ssh'?button('start',k,'连接'):'')+button('edit',k,'编辑',n.owned)+(k!=='singapore'?button('remove',k,'删除',n.owned):'')+'</div></div></div>'
+ '<div class="row spread"><small>最近检测　'+esc(stamp)+(h.checking?' · 检测中':'')+'<br>'+esc(n.host||'本地代理')+(k==='singapore'?(n.paused?' · 自动恢复已暂停':n.guarded?' · 守护中':' · 守护待启动'):'')+'</small><div class="row">'+button('check',k,'验证',!n.live||h.checking||n.paused)+(k==='singapore'?(n.paused?button('start',k,'连接'):button('stop',k,'停止')):n.owned?button('stop',k,'停止'):!n.pending&&!n.live&&n.protocol==='ssh'?button('start',k,'连接'):'')+button('edit',k,'编辑',n.owned)+(k!=='singapore'?button('remove',k,'删除',n.owned):'')+'</div></div></div>'
  }).join(''),'自动验证 · 约每分钟一次')+'<div class="tip">连续监听从管理器发现端口开始计时。验证耗时包含网络请求，单次失败会复查。<br>主节点修改后需重新登录 Windows。附加 SSH 节点随管理器退出而停止。</div>';
  }else if(page===2){
  let opts={auto:'自动选择',direct:'主节点直连'};for(let id of choices)opts[id]='前置节点 '+id;
  s=panel('主节点前置线路','<div class="row line"><div class="who">首选线路<small>当前使用 '+esc(front.label||'未知')+'</small></div><select id="front">'+options(opts,state.preferred)+'</select>'+button('front','','应用')+'</div>'+Object.entries(metrics).map(([id,m])=>'<div class="row line"><div class="who">'+esc(opts[id]||id)+'</div>'+(front.active===id?'<span class="pill good">使用中</span>':'')+esc(m.latency_ms==null?'不可用':m.latency_ms+' ms')+'</div>').join(''))+'<div class="tip">改变前置线路会影响所有共享主节点隧道的新连接，最终出口仍为主节点。首选线路不可用时允许切换。</div>';
- }else if(page===3)s=panel('本次运行','<div class="line logs">'+esc(logs.join('\n')||'暂时没有操作记录')+'</div>','最多 60 条');
+ }else if(page===3)s=panel('主隧道恢复记录','<div class="line logs">'+esc(state.history?.join('\n')||'暂无记录')+'</div>','最近 30 条 · 磁盘轮转')+panel('本次运行','<div class="line logs">'+esc(logs.join('\n')||'暂时没有操作记录')+'</div>','最多 60 条');
  else s=panel('连接与恢复','<div class="line tip">1　先在 Windows OpenSSH 中配置 SSH 密钥，并核对服务器指纹。<br>2　添加节点，选择独占本地端口，再点击连接和验证。<br>3　关闭目标 Edge 配置窗口，切换出口并应用。可随时选回「跟随系统」。<br>4　主节点由原有登录启动项维护。关闭管理器窗口会最小化到托盘，双击托盘图标恢复。<br>5　隧道停止时绑定的配置可能无法上网，请先恢复连接或切换出口。<br>6　已安装 Edge VPS 出口扩展时，请使用扩展切换，或先停用扩展让本地偏好生效。</div>');
  $('body').innerHTML=s;
  if(page===2 && frontChoice)$('front').value=frontChoice;
@@ -315,7 +317,7 @@ $('body').onclick=e=>{
   if(op==='browser')return send(op,{key:p.key,folder:p.folder});
   return modal('确认切换出口','<p class="wide">'+esc(p.name)+' → '+esc(state.nodes[dest]?.location||'跟随系统')+'</p>',()=>send(op,{key:dest,name:p.name,previous:p.key,folder:p.folder}),'确认应用')
  }
- if(op==='front'||op==='stop')return modal(op==='stop'?'停止该隧道？':'更改前置线路？','<p class="wide">这项操作影响共用该隧道的浏览器。</p>',()=>send(op,{key:op==='front'?$('front').value:key}),'确认');
+ if(op==='front'||op==='stop')return modal(op==='stop'?'停止该隧道？':'更改前置线路？','<p class="wide">这项操作影响共用该隧道的浏览器。'+(key==='singapore'?'停止后将暂停自动恢复，重新登录也不会启动，直到点击连接。':'')+'</p>',()=>send(op,{key:op==='front'?$('front').value:key}),'确认');
  send(op,{key})
 };
 bridge.addEventListener('message',e=>{

@@ -12,6 +12,8 @@ import socket
 from socketserver import BaseRequestHandler, ThreadingTCPServer
 import subprocess
 import tempfile
+import guardian
+import sys
 from threading import Thread
 import time
 
@@ -213,6 +215,8 @@ def tunnel(config, port, front_port=None):
                                  creationflags=HIDDEN)
         try:
             if not wait_port(child, port, 14):
+                if "--worker" in sys.argv:
+                    guardian.logger("tunnel").warning("SSH 转发启动失败 exit=%s",child.poll())
                 raise OSError("SSH forwarding did not start.")
             yield child
         finally:
@@ -305,6 +309,8 @@ class Route:
     def sample(self):
         try:
             if self.child is None or self.child.poll() is not None:
+                if self.child is not None:
+                    guardian.logger("tunnel").warning("SSH 退出 exit=%s", self.child.returncode)
                 self.stack.close()
                 self.child = None
                 self.port = free_port()
@@ -320,6 +326,7 @@ class Route:
                 raise OSError(f"ChatGPT homepage check: HTTP {fields[0] if fields else '000'}, curl {answer.returncode}.")
             return {"latency_ms": round(float(fields[1]) * 1000)}
         except (OSError, ValueError) as error:
+            guardian.logger("tunnel").warning("线路检测失败 %s", guardian.diagnostic(error))
             return {"error": str(error)}
 
 
@@ -354,6 +361,9 @@ def monitor(config, ports, candidates):
     sampled_at = None
 
     def publish(phase, preferred):
+        if getattr(publish,"last",None)!=(phase,active):
+            guardian.logger("tunnel").info("线路状态 %s route=%s",phase,active)
+            publish.last=(phase,active)
         label = candidates[active][0] if active in candidates else "主节点直连" if active else None
         write("front-status.json", {
             "revision": config.get("revision"),
@@ -368,7 +378,7 @@ def monitor(config, ports, candidates):
             with ThreadPoolExecutor(max_workers=len(routes)) as pool:
                 next_round = 0
                 running = {}
-                while True:
+                while not guardian.PAUSE.exists():
                     now = time.monotonic()
                     wanted = selection()
                     if not running and now >= next_round:
@@ -401,6 +411,10 @@ def monitor(config, ports, candidates):
 
 
 def service(config):
+    guardian.supervise()
+
+
+def worker(config):
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateMutexW.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p)
     kernel.CreateMutexW.restype = ctypes.c_void_p
@@ -410,12 +424,13 @@ def service(config):
         raise ctypes.WinError(ctypes.get_last_error())
     try:
         if ctypes.get_last_error() == 183:
-            return
+            raise SystemExit(23)
         with ExitStack() as stack:
             try:
                 candidates = subscription(config["fronts"])
                 ports = stack.enter_context(core(config["mihomo"], candidates))
-            except (OSError, ValueError):
+            except (OSError, ValueError) as exc:
+                guardian.logger("tunnel").warning("前置初始化失败，使用直连 %s",guardian.diagnostic(exc))
                 candidates, ports = {}, {}
             monitor(config, ports, candidates)
     finally:
@@ -461,4 +476,13 @@ def cli(arguments):
 
 
 if __name__ == "__main__":
-    service(settings())
+    if "--worker" in sys.argv:
+        try:
+            if not guardian.PAUSE.exists():
+                guardian.contain_children()
+                worker(settings())
+        except Exception as exc:
+            guardian.logger("tunnel").error("后台异常 %s",guardian.diagnostic(exc))
+            raise
+    else:
+        guardian.supervise()

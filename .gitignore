@@ -17,6 +17,9 @@
 backups/
 *.bak
 *.log
+*.log.*
+primary.paused
+*.stage
 *.tmp
 *.sqlite*
 *.db
